@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>طلب إجازة</title>
+<meta name="description" content="تقديم طلبات الإجازة ومتابعتها">
+<style>
+:root{
+  --bg:#f5f5f7;
+  --surface:#ffffff;
+  --text:#1d1d1f;
+  --text2:#6e6e73;
+  --line:rgba(0,0,0,.08);
+  --line-strong:rgba(0,0,0,.14);
+  --accent:#0071e3;
+  --accent-hover:#0077ed;
+  --ok:#1d7f3c;   --ok-bg:#e6f4ea;
+  --bad:#b3261e;  --bad-bg:#fbe9e7;
+  --warn:#8a5a00; --warn-bg:#fdf3e1;
+  --radius:16px;
+  --radius-sm:10px;
+  --shadow:0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(0,0,0,.05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000;
+    --surface:#1c1c1e;
+    --text:#f5f5f7;
+    --text2:#a1a1a6;
+    --line:rgba(255,255,255,.1);
+    --line-strong:rgba(255,255,255,.18);
+    --accent:#2997ff;
+    --accent-hover:#40a4ff;
+    --ok:#6fd58a;   --ok-bg:rgba(111,213,138,.14);
+    --bad:#ff8a80;  --bad-bg:rgba(255,138,128,.14);
+    --warn:#ffc857; --warn-bg:rgba(255,200,87,.14);
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#000000; --surface:#1c1c1e; --text:#f5f5f7; --text2:#a1a1a6;
+  --line:rgba(255,255,255,.1); --line-strong:rgba(255,255,255,.18);
+  --accent:#2997ff; --accent-hover:#40a4ff;
+  --ok:#6fd58a; --ok-bg:rgba(111,213,138,.14);
+  --bad:#ff8a80; --bad-bg:rgba(255,138,128,.14);
+  --warn:#ffc857; --warn-bg:rgba(255,200,87,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+  color-scheme: dark;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+  font-size:16px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+::selection{background:rgba(0,113,227,.22)}
+html{scrollbar-color:var(--line-strong) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:10px;border:3px solid transparent;background-clip:content-box}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
+
+.wrap{max-width:720px;margin:0 auto;padding:24px 16px 64px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2{font-weight:600;letter-spacing:-.02em;margin:0}
+h1{font-size:32px;line-height:1.15}
+h2{font-size:20px}
+p{margin:0}
+.muted{color:var(--text2)}
+.small{font-size:14px}
+em{font-style:normal;color:var(--text2)}
+
+/* ---------- Auth ---------- */
+.auth{
+  min-height:calc(100vh - 48px);
+  display:flex;flex-direction:column;justify-content:center;
+  max-width:380px;margin:0 auto;gap:12px;
+}
+.auth-mark{
+  width:56px;height:56px;border-radius:16px;
+  background:var(--surface);box-shadow:var(--shadow);
+  display:grid;place-items:center;color:var(--accent);margin-bottom:12px;
+}
+.auth-mark svg{width:28px;height:28px}
+.auth p.muted{margin-bottom:16px}
+
+/* ---------- Top bar ---------- */
+.top{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:4px 0 20px;
+}
+.who{display:flex;align-items:center;gap:12px;min-width:0}
+.who div{display:flex;flex-direction:column;min-width:0}
+.who strong{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avatar{
+  width:40px;height:40px;border-radius:50%;flex:none;
+  background:var(--accent);color:#fff;
+  display:grid;place-items:center;font-weight:600;font-size:17px;
+}
+
+/* ---------- Segmented control ---------- */
+.seg{
+  display:inline-flex;gap:2px;padding:3px;border-radius:12px;
+  background:rgba(118,118,128,.14);margin-bottom:24px;max-width:100%;
+}
+.seg button{
+  appearance:none;border:0;background:transparent;color:var(--text);
+  font:inherit;font-size:15px;font-weight:500;
+  padding:7px 16px;border-radius:9px;cursor:pointer;
+  transition:background .25s cubic-bezier(.16,1,.3,1), box-shadow .25s;
+}
+.seg button.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button:hover:not(.on){background:rgba(118,118,128,.08)}
+
+/* ---------- Surfaces ---------- */
+.panel{
+  background:var(--surface);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:24px;margin-bottom:20px;
+}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+
+/* ---------- Form ---------- */
+.stack{display:flex;flex-direction:column;gap:16px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field > span{font-size:14px;font-weight:500;color:var(--text2)}
+input[type=email],input[type=password],input[type=date],input[type=text],textarea{
+  font:inherit;font-size:16px;color:var(--text);
+  background:var(--bg);border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);padding:10px 12px;min-height:44px;
+  width:100%;transition:border-color .2s, box-shadow .2s;
+  -webkit-appearance:none;appearance:none;
+}
+textarea{resize:vertical;min-height:88px}
+input::placeholder,textarea::placeholder{color:var(--text2);opacity:1}
+input:focus,textarea:focus{
+  outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 4px rgba(0,113,227,.2);
+}
+input[type=date]{direction:ltr;text-align:start}
+input[dir=ltr]{text-align:start}
+
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:480px){.dates{grid-template-columns:1fr}}
+
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.types{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;cursor:pointer}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{
+  display:inline-block;padding:9px 16px;border-radius:999px;
+  border:1px solid var(--line-strong);font-size:15px;font-weight:500;
+  transition:background .25s cubic-bezier(.16,1,.3,1), color .25s, border-color .25s;
+}
+.chip:hover span{border-color:var(--text2)}
+.chip input:checked + span{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip input:focus-visible + span{outline:2px solid var(--accent);outline-offset:3px}
+
+.error{color:var(--bad);font-size:14px;min-height:0}
+.error:empty{display:none}
+
+/* ---------- Buttons ---------- */
+.btn{
+  appearance:none;font:inherit;font-size:15px;font-weight:500;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:0 18px;border-radius:12px;border:1px solid transparent;
+  cursor:pointer;white-space:nowrap;
+  transition:background .2s, border-color .2s, transform .15s cubic-bezier(.16,1,.3,1);
+}
+.btn svg{width:18px;height:18px;flex:none}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.ghost{background:transparent;color:var(--text);border-color:var(--line-strong)}
+.btn.ghost:hover{background:rgba(118,118,128,.08)}
+.btn.sm{min-height:36px;padding:0 14px;font-size:14px;border-radius:10px}
+.btn.block{width:100%}
+.btn.danger{color:var(--bad)}
+.btn[aria-busy=true]{opacity:.6;pointer-events:none}
+
+/* ---------- Lists ---------- */
+.list{display:flex;flex-direction:column}
+.row{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+  padding:16px 0;border-top:1px solid var(--line);
+}
+.row:first-child{border-top:0;padding-top:0}
+.row:last-child{padding-bottom:0}
+.row-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.row-main strong{font-weight:600;font-size:16px}
+.reason{color:var(--text2)}
+.note{color:var(--text);background:var(--bg);border-radius:8px;padding:6px 10px;margin-top:6px;display:inline-block}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.actions .note-in{flex:1 1 180px;min-height:36px;padding:6px 10px;font-size:14px;border-radius:10px}
+
+.pill{
+  flex:none;font-size:13px;font-weight:500;
+  padding:4px 10px;border-radius:999px;white-space:nowrap;
+}
+.pill-ok{background:var(--ok-bg);color:var(--ok)}
+.pill-bad{background:var(--bad-bg);color:var(--bad)}
+.pill-warn{background:var(--warn-bg);color:var(--warn)}
+
+.days{font-variant-numeric:tabular-nums}
+.empty{padding:28px 0;text-align:center;color:var(--text2)}
+
+/* ---------- Toast ---------- */
+.toast{
+  position:fixed;bottom:20px;inset-inline:16px;margin-inline:auto;max-width:360px;
+  background:var(--text);color:var(--bg);
+  padding:12px 16px;border-radius:12px;font-size:15px;text-align:center;
+  box-shadow:0 8px 30px rgba(0,0,0,.2);
+  opacity:0;transform:translateY(12px);pointer-events:none;
+  transition:opacity .3s cubic-bezier(.16,1,.3,1), transform .3s cubic-bezier(.16,1,.3,1);
+  z-index:10;
+}
+.toast.show{opacity:1;transform:none}
+.toast.err{background:var(--bad);color:#fff}
+
+/* ---------- Motion ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.view-in{animation:rise .45s cubic-bezier(.16,1,.3,1) both}
+.panel{animation:rise .5s cubic-bezier(.16,1,.3,1) both}
+.panel:nth-of-type(2){animation-delay:.06s}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="app" aria-live="polite"></div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL = 'https://vzmyfyfzznwlmygofjnl.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ6bXlmeWZ6em53bG15Z29mam5sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NzkxMTAsImV4cCI6MjExMTQ1NTExMH0.cfegFxw1RtEBUyUrgu_OuUR9DDKv3iuzB_ey44_LCZw';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true }
+});
+
+const $ = (s, r = document) => r.querySelector(s);
+const app = $('#app');
+const state = { me: null, types: [], tab: 'mine', filter: 'pending' };
+
+const ICONS = {
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',
+  logout:   '<path d="M15 4h2.5A1.5 1.5 0 0 1 19 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15M10 16l-4-4 4-4M6 12h10"/>',
+  check:    '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x:        '<path d="M6 6l12 12M18 6L6 18"/>'
+};
+const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
+
+const STATUS = {
+  pending:  ['قيد المراجعة', 'pill-warn'],
+  approved: ['معتمدة', 'pill-ok'],
+  rejected: ['مرفوضة', 'pill-bad']
+};
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+function fmtDate(d) {
+  if (!d) return '';
+  return new Date(d + 'T00:00:00').toLocaleDateString('ar', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+function daysBetween(a, b) {
+  const s = new Date(a + 'T00:00:00'), e = new Date(b + 'T00:00:00');
+  return Math.round((e - s) / 86400000) + 1;
+}
+function dayWord(n) { return n === 1 ? 'يوم' : 'أيام'; }
+
+let toastTimer;
+function toast(msg, isError) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isError ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ---------- Auth ---------- */
+function showLogin(message) {
+  app.innerHTML = `
+    <section class="auth view-in" aria-labelledby="login-title">
+      <div class="auth-mark">${icon('calendar')}</div>
+      <h1 id="login-title">طلب إجازة</h1>
+      <p class="muted">سجّل الدخول بالبريد وكلمة المرور اللذين أرسلهما لك المسؤول.</p>
+      <form id="login-form" class="stack" novalidate>
+        <label class="field"><span>البريد الإلكتروني</span>
+          <input name="email" type="email" autocomplete="username" dir="ltr" required></label>
+        <label class="field"><span>كلمة المرور</span>
+          <input name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
+        <p class="error" id="login-err" role="alert">${esc(message || '')}</p>
+        <button class="btn primary block" type="submit">تسجيل الدخول</button>
+      </form>
+    </section>`;
+
+  $('#login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const email = String(f.get('email')).trim();
+    const password = String(f.get('password'));
+    const err = $('#login-err');
+    if (!email || !password) { err.textContent = 'أدخل البريد الإلكتروني وكلمة المرور.'; return; }
+    const btn = e.target.querySelector('button');
+    btn.setAttribute('aria-busy', 'true');
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    btn.removeAttribute('aria-busy');
+    if (error) { err.textContent = 'البريد أو كلمة المرور غير صحيحة.'; return; }
+    boot();
+  });
+}
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return showLogin();
+
+  const { data: emp, error } = await sb
+    .from('employees')
+    .select('id, full_name, branch, role')
+    .eq('id', session.user.id)
+    .maybeSingle();
+
+  if (error) return showLogin('تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.');
+  if (!emp) {
+    await sb.auth.signOut();
+    return showLogin('هذا الحساب غير مفعّل في النظام. تواصل مع المسؤول.');
+  }
+
+  state.me = emp;
+  const { data: types } = await sb.from('leave_types').select('id, name_ar').eq('active', true).order('id');
+  state.types = types || [];
+  state.tab = 'mine';
+  renderShell();
+}
+
+/* ---------- Shell ---------- */
+function renderShell() {
+  const isAdmin = state.me.role === 'admin';
+  const initial = (state.me.full_name || '؟').trim().charAt(0);
+  app.innerHTML = `
+    <header class="top">
+      <div class="who">
+        <span class="avatar" aria-hidden="true">${esc(initial)}</span>
+        <div>
+          <strong>${esc(state.me.full_name)}</strong>
+          <span class="muted small">${esc(state.me.branch || '')}</span>
+        </div>
+      </div>
+      <button class="btn ghost sm" id="logout" type="button">${icon('logout')}<span>خروج</span></button>
+    </header>
+    <nav class="seg" role="tablist" aria-label="الأقسام">
+      <button role="tab" type="button" data-tab="mine" aria-selected="${state.tab === 'mine'}" class="${state.tab === 'mine' ? 'on' : ''}">طلباتي</button>
+      ${isAdmin ? `<button role="tab" type="button" data-tab="review" aria-selected="${state.tab === 'review'}" class="${state.tab === 'review' ? 'on' : ''}">المراجعة</button>` : ''}
+    </nav>
+    <main id="view" class="view-in"></main>`;
+
+  $('#logout').addEventListener('click', async () => {
+    await sb.auth.signOut();
+    state.me = null;
+    showLogin();
+  });
+  app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+    if (state.tab === b.dataset.tab) return;
+    state.tab = b.dataset.tab;
+    renderShell();
+  }));
+  renderTab();
+}
+
+function renderTab() {
+  if (state.tab === 'review' && state.me.role === 'admin') renderReview();
+  else renderMine();
+}
+
+/* ---------- Employee: request + my requests ---------- */
+function renderMine() {
+  const view = $('#view');
+  const today = new Date().toISOString().slice(0, 10);
+  view.innerHTML = `
+    <section class="panel" aria-labelledby="new-title">
+      <h2 id="new-title" style="margin-bottom:18px">طلب إجازة جديد</h2>
+      <form id="leave-form" class="stack" novalidate>
+        <fieldset>
+          <legend class="sr">نوع الإجازة</legend>
+          <div class="types">
+            ${state.types.map((t, i) => `
+              <label class="chip">
+                <input type="radio" name="type" value="${t.id}" ${i === 0 ? 'checked' : ''}>
+                <span>${esc(t.name_ar)}</span>
+              </label>`).join('')}
+          </div>
+        </fieldset>
+        <div class="dates">
+          <label class="field"><span>من</span>
+            <input name="start" type="date" min="${today}" required></label>
+          <label class="field"><span>إلى</span>
+            <input name="end" type="date" min="${today}" required></label>
+        </div>
+        <p class="muted small" id="days-preview" aria-live="polite"></p>
+        <label class="field"><span>السبب <em>(اختياري)</em></span>
+          <textarea name="reason" rows="3" maxlength="500" placeholder="أضف ملاحظة للمسؤول إن لزم"></textarea></label>
+        <p class="error" id="form-err" role="alert"></p>
+        <button class="btn primary block" type="submit">إرسال الطلب</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="mine-title">
+      <h2 id="mine-title" style="margin-bottom:18px">طلباتي</h2>
+      <div id="my-list" class="list"><p class="muted">جارٍ التحميل…</p></div>
+    </section>`;
+
+  const form = $('#leave-form');
+  const updatePreview = () => {
+    const s = form.start.value, e = form.end.value;
+    const out = $('#days-preview');
+    if (s && e && e >= s) out.textContent = `مدة الإجازة: ${daysBetween(s, e)} ${dayWord(daysBetween(s, e))}`;
+    else out.textContent = '';
+  };
+  form.start.addEventListener('change', () => { if (form.end.value && form.end.value < form.start.value) form.end.value = form.start.value; updatePreview(); });
+  form.end.addEventListener('change', updatePreview);
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('#form-err');
+    const type = form.type.value;
+    const start = form.start.value;
+    const end = form.end.value;
+    const reason = form.reason.value.trim();
+
+    if (!type) { err.textContent = 'اختر نوع الإجازة.'; return; }
+    if (!start || !end) { err.textContent = 'حدّد تاريخ البداية وتاريخ النهاية.'; return; }
+    if (end < start) { err.textContent = 'تاريخ النهاية يجب أن يكون بعد تاريخ البداية أو يساويه.'; return; }
+    err.textContent = '';
+
+    const btn = form.querySelector('button[type=submit]');
+    btn.setAttribute('aria-busy', 'true');
+    const { error } = await sb.from('leave_requests').insert({
+      employee_id: state.me.id,
+      leave_type_id: Number(type),
+      start_date: start,
+      end_date: end,
+      reason: reason || null
+    });
+    btn.removeAttribute('aria-busy');
+
+    if (error) { err.textContent = 'تعذّر إرسال الطلب. حاول مرة أخرى.'; return; }
+    toast('تم إرسال طلبك للمسؤول');
+    form.reset();
+    form.querySelectorAll('input[type=radio]')[0].checked = true;
+    $('#days-preview').textContent = '';
+    loadMine();
+  });
+
+  loadMine();
+}
+
+async function loadMine() {
+  const el = $('#my-list');
+  if (!el) return;
+  const { data, error } = await sb
+    .from('leave_requests')
+    .select('id, start_date, end_date, days, status, reason, admin_note, leave_types(name_ar)')
+    .eq('employee_id', state.me.id)
+    .order('created_at', { ascending: false });
+
+  if (error) { el.innerHTML = `<p class="error">تعذّر تحميل طلباتك. حاول مرة أخرى.</p>`; return; }
+  if (!data.length) { el.innerHTML = `<p class="empty">لا توجد طلبات بعد.</p>`; return; }
+  el.innerHTML = data.map(r => rowHTML(r, r.leave_types?.name_ar, null, false)).join('');
+}
+
+/* ---------- Admin: review ---------- */
+function renderReview() {
+  const view = $('#view');
+  view.innerHTML = `
+    <section class="panel" aria-labelledby="rev-title">
+      <div class="panel-head">
+        <h2 id="rev-title">طلبات الإجازة</h2>
+        <div class="seg" role="group" aria-label="تصفية الطلبات" style="margin:0">
+          <button type="button" data-filter="pending" class="${state.filter === 'pending' ? 'on' : ''}">قيد المراجعة</button>
+          <button type="button" data-filter="all" class="${state.filter === 'all' ? 'on' : ''}">الكل</button>
+        </div>
+      </div>
+      <div id="rev-list" class="list"><p class="muted">جارٍ التحميل…</p></div>
+    </section>`;
+
+  view.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => {
+    state.filter = b.dataset.filter;
+    view.querySelectorAll('[data-filter]').forEach(x => x.classList.toggle('on', x === b));
+    loadReview();
+  }));
+  loadReview();
+}
+
+async function loadReview() {
+  const el = $('#rev-list');
+  if (!el) return;
+  let query = sb
+    .from('leave_requests')
+    .select('id, start_date, end_date, days, status, reason, admin_note, leave_types(name_ar), employees:employee_id(full_name, branch)')
+    .order('created_at', { ascending: true });
+  if (state.filter === 'pending') query = query.eq('status', 'pending');
+
+  const { data, error } = await query;
+  if (error) { el.innerHTML = `<p class="error">تعذّر تحميل الطلبات. حاول مرة أخرى.</p>`; return; }
+  if (!data.length) {
+    el.innerHTML = `<p class="empty">${state.filter === 'pending' ? 'لا توجد طلبات تنتظر المراجعة.' : 'لا توجد طلبات بعد.'}</p>`;
+    return;
+  }
+  el.innerHTML = data.map(r => {
+    const who = r.employees ? `${r.employees.full_name}${r.employees.branch ? ' · ' + r.employees.branch : ''}` : '';
+    const actions = r.status === 'pending' ? `
+      <div class="actions">
+        <input class="note-in" type="text" data-note="${r.id}" placeholder="ملاحظة للموظف (اختيارية)" maxlength="300" aria-label="ملاحظة للموظف">
+        <button class="btn ghost sm danger" type="button" data-act="rejected" data-id="${r.id}">${icon('x')}<span>رفض</span></button>
+        <button class="btn primary sm" type="button" data-act="approved" data-id="${r.id}">${icon('check')}<span>اعتماد</span></button>
+      </div>` : '';
+    return rowHTML(r, r.leave_types?.name_ar, who, true) + actions;
+  }).join('');
+}
+
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn || !state.me || state.me.role !== 'admin') return;
+  const id = btn.dataset.id;
+  const status = btn.dataset.act;
+  const noteEl = document.querySelector(`[data-note="${id}"]`);
+  const note = noteEl ? noteEl.value.trim() : '';
+
+  btn.setAttribute('aria-busy', 'true');
+  const { error } = await sb
+    .from('leave_requests')
+    .update({
+      status,
+      admin_note: note || null,
+      reviewed_by: state.me.id,
+      reviewed_at: new Date().toISOString()
+    })
+    .eq('id', id)
+    .eq('status', 'pending');
+  btn.removeAttribute('aria-busy');
+
+  if (error) { toast('تعذّر حفظ القرار. حاول مرة أخرى.', true); return; }
+  toast(status === 'approved' ? 'تم اعتماد الطلب' : 'تم رفض الطلب');
+  loadReview();
+});
+
+function rowHTML(r, typeName, who, isReview) {
+  const [label, cls] = STATUS[r.status] || [r.status, 'pill-warn'];
+  return `
+    <article class="row">
+      <div class="row-main">
+        <strong>${esc(typeName || 'إجازة')}</strong>
+        <span class="muted small days">${fmtDate(r.start_date)} — ${fmtDate(r.end_date)} · ${r.days} ${dayWord(r.days)}</span>
+        ${who ? `<span class="small">${esc(who)}</span>` : ''}
+        ${r.reason ? `<span class="small reason">${esc(r.reason)}</span>` : ''}
+        ${r.admin_note ? `<span class="small note">ملاحظة المسؤول: ${esc(r.admin_note)}</span>` : ''}
+      </div>
+      <span class="pill ${cls}">${label}</span>
+    </article>`;
+}
+
+/* ---------- Start ---------- */
+boot();
+</script>
+</body>
+</html>
