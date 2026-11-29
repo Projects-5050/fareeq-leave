@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>طلب إجازة</title>
-<meta name="description" content="تقديم طلبات الإجازة ومتابعتها">
+<title>Leave Request</title>
+<meta name="description" content="Submit and track leave requests">
 <style>
 :root{
   --bg:#f5f5f7;
@@ -46,7 +46,7 @@ html,body{margin:0}
 body{
   background:var(--bg);
   color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif;
   font-size:16px;
   line-height:1.6;
   -webkit-font-smoothing:antialiased;
@@ -140,8 +140,7 @@ input:focus,textarea:focus{
   outline:none;border-color:var(--accent);
   box-shadow:0 0 0 4px rgba(0,113,227,.2);
 }
-input[type=date]{direction:ltr;text-align:start}
-input[dir=ltr]{text-align:start}
+input[type=date]{text-align:start}
 
 .dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:480px){.dates{grid-template-columns:1fr}}
@@ -261,10 +260,10 @@ const auth = getAuth(firebaseApp);
 const db = getFirestore(firebaseApp);
 
 const LEAVE_TYPES = [
-  { id: 'annual',    name: 'سنوية' },
-  { id: 'sick',      name: 'مرضية' },
-  { id: 'emergency', name: 'طارئة' },
-  { id: 'unpaid',    name: 'بدون راتب' }
+  { id: 'annual',    name: 'Annual' },
+  { id: 'sick',      name: 'Sick' },
+  { id: 'emergency', name: 'Emergency' },
+  { id: 'unpaid',    name: 'Unpaid' }
 ];
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -280,9 +279,9 @@ const ICONS = {
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 
 const STATUS = {
-  pending:  ['قيد المراجعة', 'pill-warn'],
-  approved: ['معتمدة', 'pill-ok'],
-  rejected: ['مرفوضة', 'pill-bad']
+  pending:  ['Pending review', 'pill-warn'],
+  approved: ['Approved', 'pill-ok'],
+  rejected: ['Rejected', 'pill-bad']
 };
 
 function esc(s) {
@@ -290,13 +289,13 @@ function esc(s) {
 }
 function fmtDate(d) {
   if (!d) return '';
-  return new Date(d + 'T00:00:00').toLocaleDateString('ar', { day: 'numeric', month: 'long', year: 'numeric' });
+  return new Date(d + 'T00:00:00').toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 function daysBetween(a, b) {
   const s = new Date(a + 'T00:00:00'), e = new Date(b + 'T00:00:00');
   return Math.round((e - s) / 86400000) + 1;
 }
-function dayWord(n) { return n === 1 ? 'يوم' : 'أيام'; }
+function dayWord(n) { return n === 1 ? 'day' : 'days'; }
 function ms(ts) { return ts && ts.toMillis ? ts.toMillis() : 0; }
 
 let toastTimer;
@@ -310,14 +309,14 @@ function toast(msg, isError) {
 
 function authMessage(code) {
   switch (code) {
-    case 'auth/invalid-email': return 'صيغة البريد الإلكتروني غير صحيحة.';
-    case 'auth/too-many-requests': return 'محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى.';
-    case 'auth/network-request-failed': return 'تعذّر الاتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.';
+    case 'auth/invalid-email': return 'The email address format is invalid.';
+    case 'auth/too-many-requests': return 'Too many attempts. Wait a moment and try again.';
+    case 'auth/network-request-failed': return 'Could not connect to the internet. Check your connection and try again.';
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'البريد أو كلمة المرور غير صحيحة.';
-    default: return 'تعذّر تسجيل الدخول. حاول مرة أخرى.';
+      return 'Email or password is incorrect.';
+    default: return 'Sign-in failed. Please try again.';
   }
 }
 
@@ -326,16 +325,16 @@ function showLogin(message) {
   app.innerHTML = `
     <section class="auth view-in" aria-labelledby="login-title">
       <div class="auth-mark">${icon('calendar')}</div>
-      <h1 id="login-title">طلب إجازة</h1>
-      <p class="muted">سجّل الدخول بالبريد وكلمة المرور اللذين أرسلهما لك المسؤول.</p>
+      <h1 id="login-title">Leave Request</h1>
+      <p class="muted">Sign in with the email and password your administrator sent you.</p>
       <form id="login-form" class="stack" novalidate>
-        <label class="field"><span>البريد الإلكتروني</span>
+        <label class="field"><span>Email</span>
           <input name="email" type="email" autocomplete="username" dir="ltr" required></label>
-        <label class="field"><span>كلمة المرور</span>
+        <label class="field"><span>Password</span>
           <input name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
         <p class="error" id="login-err" role="alert">${esc(message || '')}</p>
-        <button class="btn primary block" type="submit">تسجيل الدخول</button>
-        <button class="link-btn" type="button" id="forgot">نسيت كلمة المرور؟</button>
+        <button class="btn primary block" type="submit">Sign in</button>
+        <button class="link-btn" type="button" id="forgot">Forgot password?</button>
       </form>
     </section>`;
 
@@ -345,12 +344,12 @@ function showLogin(message) {
     const email = String(f.get('email')).trim();
     const password = String(f.get('password'));
     const err = $('#login-err');
-    if (!email || !password) { err.textContent = 'أدخل البريد الإلكتروني وكلمة المرور.'; return; }
+    if (!email || !password) { err.textContent = 'Enter your email and password.'; return; }
     const btn = e.target.querySelector('button[type=submit]');
     btn.setAttribute('aria-busy', 'true');
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      // onAuthStateChanged يتولى الانتقال إلى التطبيق
+      // onAuthStateChanged handles the transition into the app
     } catch (error) {
       err.textContent = authMessage(error.code);
     } finally {
@@ -361,10 +360,10 @@ function showLogin(message) {
   $('#forgot').addEventListener('click', async () => {
     const email = String(new FormData($('#login-form')).get('email')).trim();
     const err = $('#login-err');
-    if (!email) { err.textContent = 'اكتب بريدك الإلكتروني أولاً، ثم اضغط نسيت كلمة المرور.'; return; }
+    if (!email) { err.textContent = 'Enter your email first, then press Forgot password.'; return; }
     try {
       await sendPasswordResetEmail(auth, email);
-      toast('إن كان البريد مسجلاً، وصلك رابط لتعيين كلمة مرور جديدة');
+      toast('If this email is registered, you will receive a link to set a new password.');
     } catch (error) {
       err.textContent = authMessage(error.code);
     }
@@ -377,21 +376,21 @@ onAuthStateChanged(auth, async user => {
     const snap = await getDoc(doc(db, 'employees', user.uid));
     if (!snap.exists()) {
       await signOut(auth);
-      showLogin('هذا الحساب غير مفعّل في النظام. تواصل مع المسؤول.');
+      showLogin('This account is not activated in the system. Contact your administrator.');
       return;
     }
     state.me = { uid: user.uid, ...snap.data() };
     state.tab = 'mine';
     renderShell();
   } catch (error) {
-    showLogin('تعذّر التحقق من حسابك. تحقق من الاتصال وحاول مرة أخرى.');
+    showLogin('Could not verify your account. Check your connection and try again.');
   }
 });
 
 /* ---------- Shell ---------- */
 function renderShell() {
   const isAdmin = state.me.role === 'admin';
-  const initial = (state.me.full_name || '؟').trim().charAt(0);
+  const initial = (state.me.full_name || '?').trim().charAt(0);
   app.innerHTML = `
     <header class="top">
       <div class="who">
@@ -401,11 +400,11 @@ function renderShell() {
           <span class="muted small">${esc(state.me.branch || '')}</span>
         </div>
       </div>
-      <button class="btn ghost sm" id="logout" type="button">${icon('logout')}<span>خروج</span></button>
+      <button class="btn ghost sm" id="logout" type="button">${icon('logout')}<span>Sign out</span></button>
     </header>
-    <nav class="seg" role="tablist" aria-label="الأقسام">
-      <button role="tab" type="button" data-tab="mine" aria-selected="${state.tab === 'mine'}" class="${state.tab === 'mine' ? 'on' : ''}">طلباتي</button>
-      ${isAdmin ? `<button role="tab" type="button" data-tab="review" aria-selected="${state.tab === 'review'}" class="${state.tab === 'review' ? 'on' : ''}">المراجعة</button>` : ''}
+    <nav class="seg" role="tablist" aria-label="Sections">
+      <button role="tab" type="button" data-tab="mine" aria-selected="${state.tab === 'mine'}" class="${state.tab === 'mine' ? 'on' : ''}">My requests</button>
+      ${isAdmin ? `<button role="tab" type="button" data-tab="review" aria-selected="${state.tab === 'review'}" class="${state.tab === 'review' ? 'on' : ''}">Review</button>` : ''}
     </nav>
     <main id="view" class="view-in"></main>`;
 
@@ -429,10 +428,10 @@ function renderMine() {
   const today = new Date().toISOString().slice(0, 10);
   view.innerHTML = `
     <section class="panel" aria-labelledby="new-title">
-      <h2 id="new-title" style="margin-bottom:18px">طلب إجازة جديد</h2>
+      <h2 id="new-title" style="margin-bottom:18px">New leave request</h2>
       <form id="leave-form" class="stack" novalidate>
         <fieldset>
-          <legend class="sr">نوع الإجازة</legend>
+          <legend class="sr">Leave type</legend>
           <div class="types">
             ${LEAVE_TYPES.map((t, i) => `
               <label class="chip">
@@ -442,22 +441,22 @@ function renderMine() {
           </div>
         </fieldset>
         <div class="dates">
-          <label class="field"><span>من</span>
+          <label class="field"><span>From</span>
             <input name="start" type="date" min="${today}" required></label>
-          <label class="field"><span>إلى</span>
+          <label class="field"><span>To</span>
             <input name="end" type="date" min="${today}" required></label>
         </div>
         <p class="muted small" id="days-preview" aria-live="polite"></p>
-        <label class="field"><span>السبب <em>(اختياري)</em></span>
-          <textarea name="reason" rows="3" maxlength="500" placeholder="أضف ملاحظة للمسؤول إن لزم"></textarea></label>
+        <label class="field"><span>Reason <em>(optional)</em></span>
+          <textarea name="reason" rows="3" maxlength="500" placeholder="Add a note for the administrator if needed"></textarea></label>
         <p class="error" id="form-err" role="alert"></p>
-        <button class="btn primary block" type="submit">إرسال الطلب</button>
+        <button class="btn primary block" type="submit">Submit request</button>
       </form>
     </section>
 
     <section class="panel" aria-labelledby="mine-title">
-      <h2 id="mine-title" style="margin-bottom:18px">طلباتي</h2>
-      <div id="my-list" class="list"><p class="muted">جارٍ التحميل…</p></div>
+      <h2 id="mine-title" style="margin-bottom:18px">My requests</h2>
+      <div id="my-list" class="list"><p class="muted">Loading…</p></div>
     </section>`;
 
   const form = $('#leave-form');
@@ -466,7 +465,7 @@ function renderMine() {
     const out = $('#days-preview');
     if (s && e && e >= s) {
       const n = daysBetween(s, e);
-      out.textContent = `مدة الإجازة: ${n} ${dayWord(n)}`;
+      out.textContent = `Leave duration: ${n} ${dayWord(n)}`;
     } else {
       out.textContent = '';
     }
@@ -485,9 +484,9 @@ function renderMine() {
     const end = form.end.value;
     const reason = form.reason.value.trim();
 
-    if (!typeId) { err.textContent = 'اختر نوع الإجازة.'; return; }
-    if (!start || !end) { err.textContent = 'حدّد تاريخ البداية وتاريخ النهاية.'; return; }
-    if (end < start) { err.textContent = 'تاريخ النهاية يجب أن يكون بعد تاريخ البداية أو يساويه.'; return; }
+    if (!typeId) { err.textContent = 'Choose a leave type.'; return; }
+    if (!start || !end) { err.textContent = 'Select a start date and an end date.'; return; }
+    if (end < start) { err.textContent = 'The end date must be the same as or after the start date.'; return; }
     err.textContent = '';
 
     const type = LEAVE_TYPES.find(t => t.id === typeId);
@@ -510,13 +509,13 @@ function renderMine() {
         reviewed_at: null,
         created_at: serverTimestamp()
       });
-      toast('تم إرسال طلبك للمسؤول');
+      toast('Your request was sent to the administrator');
       form.reset();
       form.querySelector('input[type=radio]').checked = true;
       $('#days-preview').textContent = '';
       loadMine();
     } catch (error) {
-      err.textContent = 'تعذّر إرسال الطلب. حاول مرة أخرى.';
+      err.textContent = 'Could not send the request. Please try again.';
     } finally {
       btn.removeAttribute('aria-busy');
     }
@@ -531,10 +530,10 @@ async function loadMine() {
   try {
     const snap = await getDocs(query(collection(db, 'leave_requests'), where('employee_id', '==', state.me.uid)));
     const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.created_at) - ms(a.created_at));
-    if (!rows.length) { el.innerHTML = `<p class="empty">لا توجد طلبات بعد.</p>`; return; }
+    if (!rows.length) { el.innerHTML = `<p class="empty">No requests yet.</p>`; return; }
     el.innerHTML = rows.map(r => rowHTML(r, false)).join('');
   } catch (error) {
-    el.innerHTML = `<p class="error">تعذّر تحميل طلباتك. حاول مرة أخرى.</p>`;
+    el.innerHTML = `<p class="error">Could not load your requests. Please try again.</p>`;
   }
 }
 
@@ -544,13 +543,13 @@ function renderReview() {
   view.innerHTML = `
     <section class="panel" aria-labelledby="rev-title">
       <div class="panel-head">
-        <h2 id="rev-title">طلبات الإجازة</h2>
-        <div class="seg" role="group" aria-label="تصفية الطلبات" style="margin:0">
-          <button type="button" data-filter="pending" class="${state.filter === 'pending' ? 'on' : ''}">قيد المراجعة</button>
-          <button type="button" data-filter="all" class="${state.filter === 'all' ? 'on' : ''}">الكل</button>
+        <h2 id="rev-title">Leave requests</h2>
+        <div class="seg" role="group" aria-label="Filter requests" style="margin:0">
+          <button type="button" data-filter="pending" class="${state.filter === 'pending' ? 'on' : ''}">Pending review</button>
+          <button type="button" data-filter="all" class="${state.filter === 'all' ? 'on' : ''}">All</button>
         </div>
       </div>
-      <div id="rev-list" class="list"><p class="muted">جارٍ التحميل…</p></div>
+      <div id="rev-list" class="list"><p class="muted">Loading…</p></div>
     </section>`;
 
   view.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => {
@@ -570,21 +569,21 @@ async function loadReview() {
     const snap = await getDocs(q);
     const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.created_at) - ms(a.created_at));
     if (!rows.length) {
-      el.innerHTML = `<p class="empty">${state.filter === 'pending' ? 'لا توجد طلبات تنتظر المراجعة.' : 'لا توجد طلبات بعد.'}</p>`;
+      el.innerHTML = `<p class="empty">${state.filter === 'pending' ? 'No requests waiting for review.' : 'No requests yet.'}</p>`;
       return;
     }
     el.innerHTML = rows.map(r => {
       const who = [r.employee_name, r.branch].filter(Boolean).join(' · ');
       const actions = r.status === 'pending' ? `
         <div class="actions">
-          <input class="note-in" type="text" data-note="${r.id}" placeholder="ملاحظة للموظف (اختيارية)" maxlength="300" aria-label="ملاحظة للموظف">
-          <button class="btn ghost sm danger" type="button" data-act="rejected" data-id="${r.id}">${icon('x')}<span>رفض</span></button>
-          <button class="btn primary sm" type="button" data-act="approved" data-id="${r.id}">${icon('check')}<span>اعتماد</span></button>
+          <input class="note-in" type="text" data-note="${r.id}" placeholder="Note for the employee (optional)" maxlength="300" aria-label="Note for the employee">
+          <button class="btn ghost sm danger" type="button" data-act="rejected" data-id="${r.id}">${icon('x')}<span>Reject</span></button>
+          <button class="btn primary sm" type="button" data-act="approved" data-id="${r.id}">${icon('check')}<span>Approve</span></button>
         </div>` : '';
       return `<div class="item">${rowHTML(r, true, who)}${actions}</div>`;
     }).join('');
   } catch (error) {
-    el.innerHTML = `<p class="error">تعذّر تحميل الطلبات. حاول مرة أخرى.</p>`;
+    el.innerHTML = `<p class="error">Could not load requests. Please try again.</p>`;
   }
 }
 
@@ -604,10 +603,10 @@ document.addEventListener('click', async e => {
       reviewed_by: state.me.uid,
       reviewed_at: serverTimestamp()
     });
-    toast(status === 'approved' ? 'تم اعتماد الطلب' : 'تم رفض الطلب');
+    toast(status === 'approved' ? 'Request approved' : 'Request rejected');
     loadReview();
   } catch (error) {
-    toast('تعذّر حفظ القرار. حاول مرة أخرى.', true);
+    toast('Could not save the decision. Please try again.', true);
   } finally {
     btn.removeAttribute('aria-busy');
   }
@@ -618,11 +617,11 @@ function rowHTML(r, isReview, who) {
   return `
     <div class="row">
       <div class="row-main">
-        <strong>${esc(r.leave_type_name || 'إجازة')}</strong>
+        <strong>${esc(r.leave_type_name || 'Leave')}</strong>
         <span class="muted small days">${fmtDate(r.start_date)} — ${fmtDate(r.end_date)} · ${r.days} ${dayWord(r.days)}</span>
         ${who ? `<span class="small">${esc(who)}</span>` : ''}
         ${r.reason ? `<span class="small reason">${esc(r.reason)}</span>` : ''}
-        ${r.admin_note ? `<span class="small note">ملاحظة المسؤول: ${esc(r.admin_note)}</span>` : ''}
+        ${r.admin_note ? `<span class="small note">Admin note: ${esc(r.admin_note)}</span>` : ''}
       </div>
       <span class="pill ${cls}">${label}</span>
     </div>`;
