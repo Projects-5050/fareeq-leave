@@ -309,13 +309,8 @@ const STATUS = {
 
 // Phone numbers are used as login IDs. Firebase Auth needs an email, so each phone maps to an internal address.
 const LOGIN_DOMAIN = 'fareeq-leave.app';
-// Bahrain numbers only: 973 + 8 digits. Accepts 8 digits alone, 00973..., +973... and spaces/dashes.
-function normalizePhone(v) {
-  let d = String(v ?? '').replace(/\D/g, '');
-  if (d.startsWith('00')) d = d.slice(2);
-  if (d.length === 8) d = '973' + d;
-  return d;
-}
+// Only one accepted format: 973 followed by 8 digits (e.g. 97312345678). Spaces and dashes are ignored.
+function normalizePhone(v) { return String(v ?? '').replace(/\D/g, ''); }
 function isValidPhone(p) { return /^973\d{8}$/.test(p); }
 function identifierToEmail(input) {
   const v = String(input).trim();
