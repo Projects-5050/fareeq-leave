@@ -265,6 +265,7 @@ const db = getFirestore(firebaseApp);
 // Secondary app: lets the admin create employee accounts without signing the admin out
 const secondaryApp = initializeApp(firebaseConfig, 'secondary');
 const secondaryAuth = getAuth(secondaryApp);
+const secondaryDb = getFirestore(secondaryApp);
 
 const LEAVE_TYPES = [
   { id: 'annual',    name: 'Annual' },
@@ -290,6 +291,15 @@ const STATUS = {
   approved: ['Approved', 'pill-ok'],
   rejected: ['Rejected', 'pill-bad']
 };
+
+// Phone numbers are used as login IDs. Firebase Auth needs an email, so each phone maps to an internal address.
+const LOGIN_DOMAIN = 'fareeq-leave.app';
+function normalizePhone(v) { return String(v ?? '').replace(/[\s+\-()]/g, ''); }
+function isValidPhone(p) { return /^\d{8,15}$/.test(p); }
+function identifierToEmail(input) {
+  const v = String(input).trim();
+  return v.includes('@') ? v : `${normalizePhone(v)}@${LOGIN_DOMAIN}`;
+}
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
@@ -333,29 +343,30 @@ function showLogin(message) {
     <section class="auth view-in" aria-labelledby="login-title">
       <div class="auth-mark">${icon('calendar')}</div>
       <h1 id="login-title">Leave Request</h1>
-      <p class="muted">Sign in with the email and password your administrator sent you.</p>
+      <p class="muted">Sign in with your phone number and password.</p>
       <form id="login-form" class="stack" novalidate>
-        <label class="field"><span>Email</span>
-          <input name="email" type="email" autocomplete="username" dir="ltr" required></label>
+        <label class="field"><span>Phone number</span>
+          <input name="id" type="tel" inputmode="tel" autocomplete="username" dir="ltr" required></label>
         <label class="field"><span>Password</span>
           <input name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
         <p class="error" id="login-err" role="alert">${esc(message || '')}</p>
         <button class="btn primary block" type="submit">Sign in</button>
         <button class="link-btn" type="button" id="forgot">Forgot password?</button>
+        <button class="link-btn" type="button" id="to-register">New employee? Create an account</button>
       </form>
     </section>`;
 
   $('#login-form').addEventListener('submit', async e => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const email = String(f.get('email')).trim();
+    const id = String(f.get('id')).trim();
     const password = String(f.get('password'));
     const err = $('#login-err');
-    if (!email || !password) { err.textContent = 'Enter your email and password.'; return; }
+    if (!id || !password) { err.textContent = 'Enter your phone number and password.'; return; }
     const btn = e.target.querySelector('button[type=submit]');
     btn.setAttribute('aria-busy', 'true');
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInWithEmailAndPassword(auth, identifierToEmail(id), password);
       // onAuthStateChanged handles the transition into the app
     } catch (error) {
       err.textContent = authMessage(error.code);
@@ -365,14 +376,72 @@ function showLogin(message) {
   });
 
   $('#forgot').addEventListener('click', async () => {
-    const email = String(new FormData($('#login-form')).get('email')).trim();
+    const id = String(new FormData($('#login-form')).get('id')).trim();
     const err = $('#login-err');
-    if (!email) { err.textContent = 'Enter your email first, then press Forgot password.'; return; }
+    if (!id.includes('@')) { err.textContent = 'Contact your administrator to reset your password.'; return; }
     try {
-      await sendPasswordResetEmail(auth, email);
+      await sendPasswordResetEmail(auth, id);
       toast('If this email is registered, you will receive a link to set a new password.');
     } catch (error) {
       err.textContent = authMessage(error.code);
+    }
+  });
+
+  $('#to-register').addEventListener('click', () => showRegister());
+}
+
+function showRegister(message) {
+  app.innerHTML = `
+    <section class="auth view-in" aria-labelledby="reg-title">
+      <div class="auth-mark">${icon('calendar')}</div>
+      <h1 id="reg-title">Create account</h1>
+      <p class="muted">Enter your details. You will be signed in right after you create the account.</p>
+      <form id="reg-form" class="stack" novalidate>
+        <label class="field"><span>Full name</span>
+          <input name="full_name" type="text" autocomplete="name" required></label>
+        <label class="field"><span>Phone number</span>
+          <input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required></label>
+        <label class="field"><span>Branch</span>
+          <input name="branch" type="text" required></label>
+        <label class="field"><span>Password (at least 6 characters)</span>
+          <input name="password" type="password" autocomplete="new-password" dir="ltr" minlength="6" required></label>
+        <p class="error" id="reg-err" role="alert">${esc(message || '')}</p>
+        <button class="btn primary block" type="submit">Create account</button>
+        <button class="link-btn" type="button" id="to-login">Already have an account? Sign in</button>
+      </form>
+    </section>`;
+
+  $('#to-login').addEventListener('click', () => showLogin());
+
+  $('#reg-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target;
+    const err = $('#reg-err');
+    const full_name = form.full_name.value.trim();
+    const phone = normalizePhone(form.phone.value);
+    const branch = form.branch.value.trim();
+    const password = form.password.value;
+
+    if (!full_name || !phone || !branch) { err.textContent = 'Fill in all fields.'; return; }
+    if (!isValidPhone(phone)) { err.textContent = 'Enter a valid phone number (digits only).'; return; }
+    if (password.length < 6) { err.textContent = 'The password must be at least 6 characters.'; return; }
+    err.textContent = '';
+
+    const btn = form.querySelector('button[type=submit]');
+    btn.setAttribute('aria-busy', 'true');
+    const email = identifierToEmail(phone);
+    try {
+      // Created on the secondary app so the new user's session does not clash with the main one
+      const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+      await setDoc(doc(secondaryDb, 'employees', cred.user.uid), { full_name, branch, phone, role: 'employee' });
+      await signOut(secondaryAuth);
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (error) {
+      err.textContent = error.code === 'auth/email-already-in-use'
+        ? 'This phone number is already registered. Sign in instead.'
+        : 'Could not create the account. Please try again.';
+    } finally {
+      btn.removeAttribute('aria-busy');
     }
   });
 }
@@ -571,8 +640,8 @@ function renderPeople() {
       <form id="emp-form" class="stack" novalidate>
         <label class="field"><span>Full name</span>
           <input name="full_name" type="text" required></label>
-        <label class="field"><span>Email</span>
-          <input name="email" type="email" dir="ltr" autocomplete="off" required></label>
+        <label class="field"><span>Phone number</span>
+          <input name="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="off" required></label>
         <label class="field"><span>Temporary password (at least 6 characters)</span>
           <input name="password" type="text" dir="ltr" autocomplete="off" minlength="6" required></label>
         <label class="field"><span>Branch</span>
@@ -592,26 +661,26 @@ function renderPeople() {
     const form = e.target;
     const err = $('#emp-err');
     const full_name = form.full_name.value.trim();
-    const email = form.email.value.trim();
+    const phone = normalizePhone(form.phone.value);
     const password = form.password.value;
     const branch = form.branch.value.trim();
 
-    if (!full_name || !email || !branch) { err.textContent = 'Fill in all fields.'; return; }
+    if (!full_name || !phone || !branch) { err.textContent = 'Fill in all fields.'; return; }
+    if (!isValidPhone(phone)) { err.textContent = 'Enter a valid phone number (digits only).'; return; }
     if (password.length < 6) { err.textContent = 'The password must be at least 6 characters.'; return; }
     err.textContent = '';
 
     const btn = form.querySelector('button[type=submit]');
     btn.setAttribute('aria-busy', 'true');
     try {
-      const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
-      await setDoc(doc(db, 'employees', cred.user.uid), { full_name, branch, role: 'employee' });
+      const cred = await createUserWithEmailAndPassword(secondaryAuth, identifierToEmail(phone), password);
+      await setDoc(doc(db, 'employees', cred.user.uid), { full_name, branch, phone, role: 'employee' });
       await signOut(secondaryAuth);
       form.reset();
       toast('Employee account created');
       loadEmployees();
     } catch (error) {
-      err.textContent = error.code === 'auth/email-already-in-use' ? 'This email already has an account.'
-        : error.code === 'auth/invalid-email' ? 'The email address format is invalid.'
+      err.textContent = error.code === 'auth/email-already-in-use' ? 'This phone number already has an account.'
         : 'Could not create the account. Please try again.';
     } finally {
       btn.removeAttribute('aria-busy');
@@ -633,7 +702,7 @@ async function loadEmployees() {
       <div class="row">
         <div class="row-main">
           <strong>${esc(r.full_name || '')}</strong>
-          <span class="small muted">${esc(r.branch || '')} · ${r.role === 'admin' ? 'Admin' : 'Employee'}</span>
+          <span class="small muted">${esc(r.phone || '')} · ${esc(r.branch || '')} · ${r.role === 'admin' ? 'Admin' : 'Employee'}</span>
         </div>
       </div>`).join('');
   } catch (error) {

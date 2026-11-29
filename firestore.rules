@@ -12,7 +12,12 @@ service cloud.firestore {
 
     match /employees/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create, update: if isAdmin();
+      allow create: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.role == 'employee'
+          && request.resource.data.keys().hasOnly(['full_name', 'branch', 'phone', 'role']));
+      allow update: if isAdmin();
       allow delete: if false;
     }
 
