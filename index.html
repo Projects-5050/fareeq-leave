@@ -324,7 +324,9 @@ function showLogin(message) {
 }
 
 async function boot() {
+  if (state.recovery || location.hash.includes('type=recovery')) return showNewPassword();
   const { data: { session } } = await sb.auth.getSession();
+  if (state.recovery) return showNewPassword();
   if (!session) return showLogin();
 
   const { data: emp, error } = await sb
@@ -571,6 +573,51 @@ function rowHTML(r, typeName, who, isReview) {
       <span class="pill ${cls}">${label}</span>
     </article>`;
 }
+
+/* ---------- Password reset ---------- */
+function showNewPassword() {
+  app.innerHTML = `
+    <section class="auth view-in" aria-labelledby="np-title">
+      <div class="auth-mark">${icon('calendar')}</div>
+      <h1 id="np-title">كلمة مرور جديدة</h1>
+      <p class="muted">اختر كلمة مرور لا تقل عن 8 أحرف.</p>
+      <form id="np-form" class="stack" novalidate>
+        <label class="field"><span>كلمة المرور الجديدة</span>
+          <input name="pw" type="password" autocomplete="new-password" dir="ltr" required></label>
+        <label class="field"><span>أعد كتابة كلمة المرور</span>
+          <input name="pw2" type="password" autocomplete="new-password" dir="ltr" required></label>
+        <p class="error" id="np-err" role="alert"></p>
+        <button class="btn primary block" type="submit">حفظ كلمة المرور</button>
+      </form>
+    </section>`;
+
+  $('#np-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pw = e.target.pw.value;
+    const pw2 = e.target.pw2.value;
+    const err = $('#np-err');
+    if (pw.length < 8) { err.textContent = 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.'; return; }
+    if (pw !== pw2) { err.textContent = 'كلمتا المرور غير متطابقتين.'; return; }
+
+    const btn = e.target.querySelector('button');
+    btn.setAttribute('aria-busy', 'true');
+    const { error } = await sb.auth.updateUser({ password: pw });
+    btn.removeAttribute('aria-busy');
+    if (error) { err.textContent = 'تعذّر حفظ كلمة المرور. اطلب رابط إعادة تعيين جديداً وحاول مرة أخرى.'; return; }
+
+    state.recovery = false;
+    history.replaceState(null, '', location.pathname);
+    toast('تم تغيير كلمة المرور');
+    boot();
+  });
+}
+
+sb.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    state.recovery = true;
+    showNewPassword();
+  }
+});
 
 /* ---------- Start ---------- */
 boot();
