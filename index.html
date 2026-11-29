@@ -135,6 +135,12 @@ input[type=email],input[type=password],input[type=date],input[type=text],textare
   -webkit-appearance:none;appearance:none;
 }
 textarea{resize:vertical;min-height:88px}
+select{
+  font:inherit;font-size:16px;color:var(--text);
+  background:var(--bg);border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);padding:10px 12px;min-height:44px;width:100%;
+}
+select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(0,113,227,.2)}
 input::placeholder,textarea::placeholder{color:var(--text2);opacity:1}
 input:focus,textarea:focus{
   outline:none;border-color:var(--accent);
@@ -266,6 +272,15 @@ const db = getFirestore(firebaseApp);
 const secondaryApp = initializeApp(firebaseConfig, 'secondary');
 const secondaryAuth = getAuth(secondaryApp);
 const secondaryDb = getFirestore(secondaryApp);
+
+const BRANCHES = [
+  'Aali', 'Hamad Town', 'Jeblat Hebshi', 'Malikya', 'Muharraq',
+  'Saar', 'Sanad', 'Sitra', 'Zinj'
+];
+const BRANCH_SELECT = `<select name="branch" required>
+            <option value="" disabled selected>Choose a branch</option>
+            ${BRANCHES.map(b => `<option value="${b}">${b}</option>`).join('')}
+          </select>`;
 
 const LEAVE_TYPES = [
   { id: 'annual',    name: 'Annual' },
@@ -408,7 +423,7 @@ function showRegister(message) {
         <label class="field"><span>Phone number</span>
           <input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="97333123456" required></label>
         <label class="field"><span>Branch</span>
-          <input name="branch" type="text" required></label>
+          ${BRANCH_SELECT}</label>
         <label class="field"><span>Password (at least 6 characters)</span>
           <input name="password" type="password" autocomplete="new-password" dir="ltr" minlength="6" required></label>
         <p class="error" id="reg-err" role="alert">${esc(message || '')}</p>
@@ -651,7 +666,7 @@ function renderPeople() {
         <label class="field"><span>Temporary password (at least 6 characters)</span>
           <input name="password" type="text" dir="ltr" autocomplete="off" minlength="6" required></label>
         <label class="field"><span>Branch</span>
-          <input name="branch" type="text" required></label>
+          ${BRANCH_SELECT}</label>
         <p class="error" id="emp-err" role="alert"></p>
         <button class="btn primary block" type="submit">Create account</button>
       </form>
