@@ -243,10 +243,11 @@ input[type=file]{font:inherit;font-size:15px;color:var(--text);padding:8px 0}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
+  createUserWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, collection, query, where, getDocs, addDoc, updateDoc, serverTimestamp
+  getFirestore, doc, getDoc, setDoc, collection, query, where, getDocs, addDoc, updateDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -261,6 +262,9 @@ const firebaseConfig = {
 const firebaseApp = initializeApp(firebaseConfig);
 const auth = getAuth(firebaseApp);
 const db = getFirestore(firebaseApp);
+// Secondary app: lets the admin create employee accounts without signing the admin out
+const secondaryApp = initializeApp(firebaseConfig, 'secondary');
+const secondaryAuth = getAuth(secondaryApp);
 
 const LEAVE_TYPES = [
   { id: 'annual',    name: 'Annual' },
@@ -408,6 +412,7 @@ function renderShell() {
     <nav class="seg" role="tablist" aria-label="Sections">
       <button role="tab" type="button" data-tab="mine" aria-selected="${state.tab === 'mine'}" class="${state.tab === 'mine' ? 'on' : ''}">My requests</button>
       ${isAdmin ? `<button role="tab" type="button" data-tab="review" aria-selected="${state.tab === 'review'}" class="${state.tab === 'review' ? 'on' : ''}">Review</button>` : ''}
+      ${isAdmin ? `<button role="tab" type="button" data-tab="people" aria-selected="${state.tab === 'people'}" class="${state.tab === 'people' ? 'on' : ''}">Employees</button>` : ''}
     </nav>
     <main id="view" class="view-in"></main>`;
 
@@ -422,6 +427,7 @@ function renderShell() {
 
 function renderTab() {
   if (state.tab === 'review' && state.me.role === 'admin') renderReview();
+  else if (state.tab === 'people' && state.me.role === 'admin') renderPeople();
   else renderMine();
 }
 
@@ -553,6 +559,85 @@ async function loadMine() {
     el.innerHTML = rows.map(r => rowHTML(r, false)).join('');
   } catch (error) {
     el.innerHTML = `<p class="error">Could not load your requests. Please try again.</p>`;
+  }
+}
+
+/* ---------- Admin: employees ---------- */
+function renderPeople() {
+  const view = $('#view');
+  view.innerHTML = `
+    <section class="panel" aria-labelledby="add-title">
+      <h2 id="add-title" style="margin-bottom:18px">Add employee</h2>
+      <form id="emp-form" class="stack" novalidate>
+        <label class="field"><span>Full name</span>
+          <input name="full_name" type="text" required></label>
+        <label class="field"><span>Email</span>
+          <input name="email" type="email" dir="ltr" autocomplete="off" required></label>
+        <label class="field"><span>Temporary password (at least 6 characters)</span>
+          <input name="password" type="text" dir="ltr" autocomplete="off" minlength="6" required></label>
+        <label class="field"><span>Branch</span>
+          <input name="branch" type="text" required></label>
+        <p class="error" id="emp-err" role="alert"></p>
+        <button class="btn primary block" type="submit">Create account</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="emp-title">
+      <h2 id="emp-title" style="margin-bottom:18px">Employees</h2>
+      <div id="emp-list" class="list"><p class="muted">Loading…</p></div>
+    </section>`;
+
+  $('#emp-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target;
+    const err = $('#emp-err');
+    const full_name = form.full_name.value.trim();
+    const email = form.email.value.trim();
+    const password = form.password.value;
+    const branch = form.branch.value.trim();
+
+    if (!full_name || !email || !branch) { err.textContent = 'Fill in all fields.'; return; }
+    if (password.length < 6) { err.textContent = 'The password must be at least 6 characters.'; return; }
+    err.textContent = '';
+
+    const btn = form.querySelector('button[type=submit]');
+    btn.setAttribute('aria-busy', 'true');
+    try {
+      const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+      await setDoc(doc(db, 'employees', cred.user.uid), { full_name, branch, role: 'employee' });
+      await signOut(secondaryAuth);
+      form.reset();
+      toast('Employee account created');
+      loadEmployees();
+    } catch (error) {
+      err.textContent = error.code === 'auth/email-already-in-use' ? 'This email already has an account.'
+        : error.code === 'auth/invalid-email' ? 'The email address format is invalid.'
+        : 'Could not create the account. Please try again.';
+    } finally {
+      btn.removeAttribute('aria-busy');
+    }
+  });
+
+  loadEmployees();
+}
+
+async function loadEmployees() {
+  const el = $('#emp-list');
+  if (!el) return;
+  try {
+    const snap = await getDocs(collection(db, 'employees'));
+    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
+    if (!rows.length) { el.innerHTML = `<p class="empty">No employees yet.</p>`; return; }
+    el.innerHTML = rows.map(r => `
+      <div class="row">
+        <div class="row-main">
+          <strong>${esc(r.full_name || '')}</strong>
+          <span class="small muted">${esc(r.branch || '')} · ${r.role === 'admin' ? 'Admin' : 'Employee'}</span>
+        </div>
+      </div>`).join('');
+  } catch (error) {
+    el.innerHTML = `<p class="error">Could not load the employees list. Please try again.</p>`;
   }
 }
 
