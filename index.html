@@ -206,6 +206,9 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 .pill-warn{background:var(--warn-bg);color:var(--warn)}
 
 .days{font-variant-numeric:tabular-nums}
+.attach{color:var(--accent);text-decoration:none;font-weight:500}
+.attach:hover{text-decoration:underline}
+input[type=file]{font:inherit;font-size:15px;color:var(--text);padding:8px 0}
 .empty{padding:28px 0;text-align:center;color:var(--text2)}
 
 /* ---------- Toast ---------- */
@@ -422,6 +425,16 @@ function renderTab() {
   else renderMine();
 }
 
+const MAX_FILE = 600 * 1024;
+function readAttachment(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name, type: file.type, size: file.size, data: reader.result });
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
 /* ---------- Employee ---------- */
 function renderMine() {
   const view = $('#view');
@@ -447,6 +460,8 @@ function renderMine() {
             <input name="end" type="date" min="${today}" required></label>
         </div>
         <p class="muted small" id="days-preview" aria-live="polite"></p>
+        <label class="field"><span>Attachment <em>(optional: report or document, PDF or image, max 600 KB)</em></span>
+          <input name="file" type="file" accept="application/pdf,image/*"></label>
         <label class="field"><span>Reason <em>(optional)</em></span>
           <textarea name="reason" rows="3" maxlength="500" placeholder="Add a note for the administrator if needed"></textarea></label>
         <p class="error" id="form-err" role="alert"></p>
@@ -487,12 +502,15 @@ function renderMine() {
     if (!typeId) { err.textContent = 'Choose a leave type.'; return; }
     if (!start || !end) { err.textContent = 'Select a start date and an end date.'; return; }
     if (end < start) { err.textContent = 'The end date must be the same as or after the start date.'; return; }
+    const file = form.file.files[0];
+    if (file && file.size > MAX_FILE) { err.textContent = 'The file is too large. The maximum size is 600 KB.'; return; }
     err.textContent = '';
 
     const type = LEAVE_TYPES.find(t => t.id === typeId);
     const btn = form.querySelector('button[type=submit]');
     btn.setAttribute('aria-busy', 'true');
     try {
+      const attachment = file ? await readAttachment(file) : null;
       await addDoc(collection(db, 'leave_requests'), {
         employee_id: state.me.uid,
         employee_name: state.me.full_name,
@@ -503,6 +521,7 @@ function renderMine() {
         end_date: end,
         days: daysBetween(start, end),
         reason: reason || null,
+        attachment,
         status: 'pending',
         admin_note: null,
         reviewed_by: null,
@@ -621,6 +640,7 @@ function rowHTML(r, isReview, who) {
         <span class="muted small days">${fmtDate(r.start_date)} — ${fmtDate(r.end_date)} · ${r.days} ${dayWord(r.days)}</span>
         ${who ? `<span class="small">${esc(who)}</span>` : ''}
         ${r.reason ? `<span class="small reason">${esc(r.reason)}</span>` : ''}
+        ${r.attachment ? `<a class="small attach" href="${r.attachment.data}" download="${esc(r.attachment.name)}">Attachment: ${esc(r.attachment.name)}</a>` : ''}
         ${r.admin_note ? `<span class="small note">Admin note: ${esc(r.admin_note)}</span>` : ''}
       </div>
       <span class="pill ${cls}">${label}</span>
