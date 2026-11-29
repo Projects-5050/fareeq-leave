@@ -294,8 +294,14 @@ const STATUS = {
 
 // Phone numbers are used as login IDs. Firebase Auth needs an email, so each phone maps to an internal address.
 const LOGIN_DOMAIN = 'fareeq-leave.app';
-function normalizePhone(v) { return String(v ?? '').replace(/[\s+\-()]/g, ''); }
-function isValidPhone(p) { return /^\d{8,15}$/.test(p); }
+// Bahrain numbers only: 973 + 8 digits. Accepts 8 digits alone, 00973..., +973... and spaces/dashes.
+function normalizePhone(v) {
+  let d = String(v ?? '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 8) d = '973' + d;
+  return d;
+}
+function isValidPhone(p) { return /^973\d{8}$/.test(p); }
 function identifierToEmail(input) {
   const v = String(input).trim();
   return v.includes('@') ? v : `${normalizePhone(v)}@${LOGIN_DOMAIN}`;
@@ -346,7 +352,7 @@ function showLogin(message) {
       <p class="muted">Sign in with your phone number and password.</p>
       <form id="login-form" class="stack" novalidate>
         <label class="field"><span>Phone number</span>
-          <input name="id" type="tel" inputmode="tel" autocomplete="username" dir="ltr" required></label>
+          <input name="id" type="tel" inputmode="tel" autocomplete="username" dir="ltr" placeholder="97333123456" required></label>
         <label class="field"><span>Password</span>
           <input name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
         <p class="error" id="login-err" role="alert">${esc(message || '')}</p>
@@ -400,7 +406,7 @@ function showRegister(message) {
         <label class="field"><span>Full name</span>
           <input name="full_name" type="text" autocomplete="name" required></label>
         <label class="field"><span>Phone number</span>
-          <input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required></label>
+          <input name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="97333123456" required></label>
         <label class="field"><span>Branch</span>
           <input name="branch" type="text" required></label>
         <label class="field"><span>Password (at least 6 characters)</span>
@@ -423,7 +429,7 @@ function showRegister(message) {
     const password = form.password.value;
 
     if (!full_name || !phone || !branch) { err.textContent = 'Fill in all fields.'; return; }
-    if (!isValidPhone(phone)) { err.textContent = 'Enter a valid phone number (digits only).'; return; }
+    if (!isValidPhone(phone)) { err.textContent = 'Enter a valid number: 973 followed by 8 digits.'; return; }
     if (password.length < 6) { err.textContent = 'The password must be at least 6 characters.'; return; }
     err.textContent = '';
 
@@ -641,7 +647,7 @@ function renderPeople() {
         <label class="field"><span>Full name</span>
           <input name="full_name" type="text" required></label>
         <label class="field"><span>Phone number</span>
-          <input name="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="off" required></label>
+          <input name="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="off" placeholder="97333123456" required></label>
         <label class="field"><span>Temporary password (at least 6 characters)</span>
           <input name="password" type="text" dir="ltr" autocomplete="off" minlength="6" required></label>
         <label class="field"><span>Branch</span>
@@ -666,7 +672,7 @@ function renderPeople() {
     const branch = form.branch.value.trim();
 
     if (!full_name || !phone || !branch) { err.textContent = 'Fill in all fields.'; return; }
-    if (!isValidPhone(phone)) { err.textContent = 'Enter a valid phone number (digits only).'; return; }
+    if (!isValidPhone(phone)) { err.textContent = 'Enter a valid number: 973 followed by 8 digits.'; return; }
     if (password.length < 6) { err.textContent = 'The password must be at least 6 characters.'; return; }
     err.textContent = '';
 
