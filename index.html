@@ -516,6 +516,31 @@ function renderTab() {
   else renderMine();
 }
 
+// Email notification to the administrator via Web3Forms (public access key, safe for client-side use)
+const W3F_KEY = 'df63195a-8466-4ea1-8c7f-ef23b94f1809';
+function notifyAdmin(r) {
+  const lines = [
+    `Employee: ${r.employee_name}`,
+    `Branch: ${r.branch || '-'}`,
+    `Leave type: ${r.leave_type_name}`,
+    `From: ${r.start_date}`,
+    `To: ${r.end_date}`,
+    `Days: ${r.days}`,
+    `Reason: ${r.reason || '-'}`,
+    `Attachment: ${r.attachment ? r.attachment.name : 'none'}`
+  ];
+  return fetch('https://api.web3forms.com/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      access_key: W3F_KEY,
+      subject: `New leave request from ${r.employee_name}`,
+      from_name: 'Leave Request App',
+      message: lines.join('\n')
+    })
+  }).catch(() => {});
+}
+
 const MAX_FILE = 600 * 1024;
 function readAttachment(file) {
   return new Promise((resolve, reject) => {
@@ -602,7 +627,7 @@ function renderMine() {
     btn.setAttribute('aria-busy', 'true');
     try {
       const attachment = file ? await readAttachment(file) : null;
-      await addDoc(collection(db, 'leave_requests'), {
+      const record = {
         employee_id: state.me.uid,
         employee_name: state.me.full_name,
         branch: state.me.branch || null,
@@ -618,7 +643,9 @@ function renderMine() {
         reviewed_by: null,
         reviewed_at: null,
         created_at: serverTimestamp()
-      });
+      };
+      await addDoc(collection(db, 'leave_requests'), record);
+      notifyAdmin(record);
       toast('Your request was sent to the administrator');
       form.reset();
       form.querySelector('input[type=radio]').checked = true;
