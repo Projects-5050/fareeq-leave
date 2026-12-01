@@ -286,8 +286,12 @@ const LEAVE_TYPES = [
   { id: 'annual',    name: 'Annual' },
   { id: 'sick',      name: 'Sick' },
   { id: 'emergency', name: 'Emergency' },
-  { id: 'unpaid',    name: 'Unpaid' }
+  { id: 'unpaid',    name: 'Unpaid' },
+  { id: 'id_card',   name: 'Smart ID renewal' },
+  { id: 'passport',  name: 'Passport renewal' }
 ];
+// Document renewals require an attachment (appointment, receipt or form)
+const DOCUMENT_TYPES = ['id_card', 'passport'];
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
@@ -620,6 +624,7 @@ function renderMine() {
     if (end < start) { err.textContent = 'The end date must be the same as or after the start date.'; return; }
     const file = form.file.files[0];
     if (file && file.size > MAX_FILE) { err.textContent = 'The file is too large. The maximum size is 600 KB.'; return; }
+    if (DOCUMENT_TYPES.includes(typeId) && !file) { err.textContent = 'Attach the renewal appointment or receipt.'; return; }
     err.textContent = '';
 
     const type = LEAVE_TYPES.find(t => t.id === typeId);
